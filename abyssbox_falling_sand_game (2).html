@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AbyssBox — Sandboxels Classic UI</title>
+    <link rel="apple-touch-icon" sizes="180x180" href="./icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="AbyssBox">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #000000;
+            font-family: 'JetBrains Mono', monospace;
+            color: #ffffff;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            transition: background-color 0.6s ease;
+        }
+        body {
+            height: 100vh;
+            height: 100dvh;
+        }
+        body.nether-theme {
+            background: #24080b;
+        }
+        #sim-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            cursor: crosshair;
+        }
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .sb-btn {
+            background: #141414;
+            color: #f1f5f9;
+            border: 1px solid #333333;
+            border-radius: 2px;
+            padding: 4px 8px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            cursor: pointer;
+            transition: background 0.08s, border-color 0.08s;
+        }
+        .sb-btn:hover {
+            background: #262626;
+            border-color: #666666;
+        }
+        .sb-btn.active,
+        .elem-btn.active {
+            background: #262626 !important;
+            border-color: #ffffff !important;
+            color: #ffffff !important;
+            box-shadow: inset 0 -2px 0 #ffffff;
+        }
+        .elem-btn {
+            background: #111111;
+            border: 1px solid #2a2a2a;
+            border-radius: 2px;
+            padding: 4px 8px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #e5e7eb;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: background 0.08s, border-color 0.08s;
+        }
+        .elem-btn:hover {
+            background: #222222;
+            border-color: #666666;
+        }
+        body.nether-theme .elem-btn.active {
+            border-color: #c084fc !important;
+            box-shadow: inset 0 -2px 0 #c084fc;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 4px;
+            background: #333333;
+            border-radius: 0;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 12px;
+            height: 16px;
+            border-radius: 1px;
+            background: #ffffff;
+            border: 1px solid #000;
+            cursor: pointer;
+        }
+        #nether-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            pointer-events: none;
+            opacity: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #2b1a10;
+            transition: opacity 0.25s ease;
+            overflow: hidden;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        #nether-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        #nether-portal-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            opacity: 0.92;
+        }
+        body.portal-wobble #sim-canvas {
+            animation: mcPortalWarp 2.4s ease-in-out forwards;
+        }
+        @keyframes mcPortalWarp {
+            0%   { transform: scale(1) skew(0deg, 0deg); filter: hue-rotate(0deg) saturate(1); }
+            25%  { transform: scale(1.06) skew(2deg, -1deg); filter: hue-rotate(25deg) saturate(1.8); }
+            50%  { transform: scale(1.14) skew(-2.5deg, 1.5deg); filter: hue-rotate(55deg) saturate(2.4) brightness(1.15); }
+            75%  { transform: scale(1.08) skew(1.5deg, -1deg); filter: hue-rotate(30deg) saturate(1.8); }
+            100% { transform: scale(1) skew(0deg, 0deg); filter: hue-rotate(0deg) saturate(1); }
+        }
+        .mc-loading-box {
+            position: relative;
+            z-index: 2;
+            text-align: center;
+            padding: 16px 24px;
+            font-family: 'JetBrains Mono', monospace;
+            text-shadow: 2px 2px 0px #1f1f1f;
+            color: #ffffff;
+        }
+        .mc-loading-title {
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+        }
+        .mc-loading-sub {
+            margin-top: 8px;
+            font-size: 0.85rem;
+            color: #d1d5db;
+        }
+    </style>
+</head>
+<body class="flex flex-col w-screen bg-black overflow-hidden">
+
+    <!-- Classic Minecraft Nether Portal Loading Overlay -->
+    <div id="nether-overlay">
+        <canvas id="nether-portal-canvas"></canvas>
+        <div class="mc-loading-box">
+            <div class="mc-loading-title">Downloading terrain</div>
+            <div class="mc-loading-sub">Entering The Nether...</div>
+        </div>
+    </div>
+
+    <!-- Classic Sandboxels Top Control Bar -->
+    <header id="top-bar" class="z-20 flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 bg-[#0a0a0a] border-b border-[#262626]">
+        <div class="flex items-center gap-2">
+            <div id="brand-dot" class="h-2.5 w-2.5 bg-amber-400"></div>
+            <h1 class="text-xs sm:text-sm font-bold tracking-wider uppercase text-white">
+                Sandboxels<span id="brand-accent" class="text-slate-400 font-normal"> · AbyssBox</span>
+            </h1>
+            <span id="fps-badge" class="hidden sm:inline-block bg-[#141414] border border-[#2a2a2a] px-1.5 py-0.5 text-[10px] font-mono-tech text-slate-300">
+                60 FPS
+            </span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1.5 bg-[#141414] border border-[#2a2a2a] px-2 py-0.5">
+                <span class="text-[10px] text-slate-400 uppercase">Size</span>
+                <input id="brush-size" type="range" min="1" max="10" value="4" class="w-14 sm:w-20">
+                <span id="brush-val" class="text-[10px] font-mono-tech text-white w-3 text-right">4</span>
+            </div>
+
+            <button id="btn-pause" class="sb-btn">Pause</button>
+            <button id="btn-clear" class="sb-btn hover:!border-rose-500 hover:!text-rose-300">Reset</button>
+        </div>
+    </header>
+
+    <!-- Main Simulation Canvas Container -->
+    <main class="relative flex-1 min-h-0 w-full overflow-hidden bg-black">
+        <canvas id="sim-canvas"></canvas>
+        <div id="status-pill" class="pointer-events-none absolute bottom-1.5 left-1.5 bg-black/75 border border-[#2a2a2a] px-2 py-0.5 text-[10px] font-mono-tech text-slate-200">
+            SAND · Draw with finger or mouse
+        </div>
+    </main>
+
+    <!-- Classic Sandboxels Bottom Dock -->
+    <footer id="bottom-bar" class="z-20 shrink-0 bg-[#0a0a0a] border-t border-[#262626] px-2 py-1.5 space-y-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <div id="category-tabs" class="no-scrollbar flex items-center gap-1 overflow-x-auto"></div>
+            <div class="flex items-center gap-1.5">
+                <input id="elem-search" type="text" placeholder="Search elements..."
+                    class="w-36 sm:w-52 bg-[#111111] border border-[#333333] px-2 py-1 text-[11px] text-white placeholder-slate-500 outline-none focus:border-white">
+                <span id="hover-count" class="hidden sm:inline-block text-[10px] font-mono-tech text-slate-400">0 elems</span>
+            </div>
+        </div>
+        <div id="palette" class="no-scrollbar flex flex-wrap items-center gap-1 max-h-24 overflow-y-auto pb-0.5"></div>
+    </footer>
+
+    <script>
+        window.onload = function () {
+            const canvas = document.getElementById('sim-canvas');
+            const ctx = canvas.getContext('2d', { alpha: false });
+
+            // Element IDs
+            const EMPTY = 0;
+            const SAND = 1;
+            const WATER = 2;
+            const STONE = 3;
+            const WOOD = 4;
+            const FIRE = 5;
+            const SMOKE = 6;
+            const STEAM = 7;
+            const LAVA = 8;
+            const ACID = 9;
+            const OIL = 10;
+            const GUNPOWDER = 11;
+            const PLANT = 12;
+            const ICE = 13;
+            const DIRT = 14;
+            const MUD = 15;
+            const GRASS = 16;
+            const SNOW = 17;
+            const GLASS = 18;
+            const OBSIDIAN = 19;
+            const METAL = 20;
+            const WIRE = 21;
+            const SPARK = 22;
+            const SALT = 23;
+            const SALTWATER = 24;
+            const HONEY = 25;
+            const SLIME = 26;
+            const ASH = 27;
+            const CHARCOAL = 28;
+            const TNT = 29;
+            const C4 = 30;
+            const ANT = 31;
+            const GOLD = 32;
+            const DIAMOND = 33;
+            const CLOUD = 34;
+            const ACIDGAS = 35;
+            const PORTAL = 36;
+            const WET_SAND = 37;
+            const GRAVEL = 38;
+            const CLAY = 39;
+            const BRICK = 40;
+            const CONCRETE = 41;
+            const SULFUR = 42;
+            const SUGAR = 43;
+            const SLUSH = 44;
+            const BLEACH = 45;
+            const MILK = 46;
+            const VINEGAR = 47;
+            const ALCOHOL = 48;
+            const OXYGEN = 49;
+            const HYDROGEN = 50;
+            const METHANE = 51;
+            const CHLORINE = 52;
+            const NEON = 53;
+            const LIGHTNING = 54;
+            const MAGNESIUM = 55;
+            const FLOUR = 56;
+            const DOUGH = 57;
+            const BREAD = 58;
+            const CHEESE = 59;
+            const MEAT = 60;
+            const EGG = 61;
+            const BEE = 62;
+            const FIREFLY = 63;
+            const TERMITE = 64;
+            const ANTIMATTER = 65;
+            const RADIATION = 66;
+            const PLASTIC = 67;
+            const HUMAN = 68;
+            const TOOL_HEAT = 999901;
+            const TOOL_COOL = 999902;
+            const TOOL_SMASH = 999903;
+            const TOOL_MIX = 999904;
+            const TOOL_SHOCK = 999905;
+            const TOOL_PICK = 999906;
+            const HUMAN_BODY = 999910;
+            const FROZEN_MEAT = 999911;
+            const COOKED_MEAT = 999912;
+            const ROTTEN_MEAT = 999913;
+            const CANCER = 999914;
+
+            const CLOTH_COLORS = [
+                [59, 130, 246],
+                [239, 68, 68],
+                [34, 197, 94],
+                [234, 179, 8],
+                [168, 85, 247],
+                [249, 115, 22],
+                [236, 72, 153],
+                [20, 184, 166]
+            ];
+            const FOOD_IDS = new Set([SUGAR, FLOUR, DOUGH, BREAD, CHEESE, MEAT, EGG, COOKED_MEAT]);
+            const CATEGORIES = ['All', 'Land', 'Liquids', 'Gases', 'Energy', 'Life', 'Food', 'Special', 'Secret', 'Tools'];
+
+            const ELEMENTS = [
+                { id: SAND,       cat: 'Land',    name: 'Sand',       color: '#e6c26b', desc: 'Falls & piles naturally' },
+                { id: WET_SAND,   cat: 'Land',    name: 'Wet Sand',   color: '#c29d48', desc: 'Heavy damp sand' },
+                { id: DIRT,       cat: 'Land',    name: 'Dirt',       color: '#78552b', desc: 'Turns to mud with water' },
+                { id: MUD,        cat: 'Land',    name: 'Mud',        color: '#4a3520', desc: 'Thick wet soil' },
+                { id: GRAVEL,     cat: 'Land',    name: 'Gravel',     color: '#71717a', desc: 'Heavy rocky pebbles' },
+                { id: CLAY,       cat: 'Land',    name: 'Clay',       color: '#b4745a', desc: 'Bakes into brick with heat' },
+                { id: BRICK,      cat: 'Land',    name: 'Brick',      color: '#9a3412', desc: 'Strong baked building block' },
+                { id: CONCRETE,   cat: 'Land',    name: 'Concrete',   color: '#9ca3af', desc: 'Heavy solid rock' },
+                { id: STONE,      cat: 'Land',    name: 'Stone',      color: '#64748b', desc: 'Immovable rock wall' },
+                { id: OBSIDIAN,   cat: 'Land',    name: 'Obsidian',   color: '#312e81', desc: 'Volcanic glass — portal frame!' },
+                { id: GLASS,      cat: 'Land',    name: 'Glass',      color: '#94a3b8', desc: 'Acid-proof solid' },
+                { id: PLASTIC,    cat: 'Land',    name: 'Plastic',    color: '#e879f9', desc: 'Flammable synthetic solid' },
+                { id: SALT,       cat: 'Land',    name: 'Salt',       color: '#f1f5f9', desc: 'Dissolves in water' },
+                { id: SULFUR,     cat: 'Land',    name: 'Sulfur',     color: '#eab308', desc: 'Yellow flammable powder' },
+                { id: SNOW,       cat: 'Land',    name: 'Snow',       color: '#e2e8f0', desc: 'Soft powder, melts to water' },
+                { id: SLUSH,      cat: 'Land',    name: 'Slush',      color: '#93c5fd', desc: 'Half-melted icy powder' },
+                { id: ICE,        cat: 'Land',    name: 'Ice',        color: '#bae6fd', desc: 'Melts into water' },
+                { id: CHARCOAL,   cat: 'Land',    name: 'Charcoal',   color: '#1e293b', desc: 'Burns long & hot' },
+                { id: ASH,        cat: 'Land',    name: 'Ash',        color: '#6b7280', desc: 'Light residue from fire' },
+                { id: WATER,      cat: 'Liquids', name: 'Water',      color: '#38bdf8', desc: 'Flows & puts out fire' },
+                { id: SALTWATER,  cat: 'Liquids', name: 'Saltwater',  color: '#2dd4bf', desc: 'Conducts & boils into salt' },
+                { id: OIL,        cat: 'Liquids', name: 'Oil',        color: '#713f12', desc: 'Floats & burns fast' },
+                { id: ALCOHOL,    cat: 'Liquids', name: 'Alcohol',    color: '#f8fafc', desc: 'Clear super-flammable liquid' },
+                { id: LAVA,       cat: 'Liquids', name: 'Lava',       color: '#ef4444', desc: 'Melts sand/ice, cools to rock' },
+                { id: ACID,       cat: 'Liquids', name: 'Acid',       color: '#84cc16', desc: 'Dissolves most solids' },
+                { id: BLEACH,     cat: 'Liquids', name: 'Bleach',     color: '#fef9c3', desc: 'Cleans & kills organic life' },
+                { id: VINEGAR,    cat: 'Liquids', name: 'Vinegar',    color: '#e4e4e7', desc: 'Mild acidic liquid' },
+                { id: MILK,       cat: 'Liquids', name: 'Milk',       color: '#fffbeb', desc: 'Turns to cheese with vinegar' },
+                { id: HONEY,      cat: 'Liquids', name: 'Honey',      color: '#f59e0b', desc: 'Thick slow sweet liquid' },
+                { id: SLIME,      cat: 'Liquids', name: 'Slime',      color: '#10b981', desc: 'Bouncy gooey liquid' },
+                { id: CLOUD,      cat: 'Gases',   name: 'Cloud',      color: '#e2e8f0', desc: 'Drifts & rains water' },
+                { id: STEAM,      cat: 'Gases',   name: 'Steam',      color: '#cbd5e1', desc: 'Rises from boiling water' },
+                { id: SMOKE,      cat: 'Gases',   name: 'Smoke',      color: '#334155', desc: 'Rises from fire' },
+                { id: OXYGEN,     cat: 'Gases',   name: 'Oxygen',     color: '#7dd3fc', desc: 'Boosts fire rapidly' },
+                { id: HYDROGEN,   cat: 'Gases',   name: 'Hydrogen',   color: '#f472b6', desc: 'Light explosive gas' },
+                { id: METHANE,    cat: 'Gases',   name: 'Methane',    color: '#fb923c', desc: 'Flammable rising gas' },
+                { id: CHLORINE,   cat: 'Gases',   name: 'Chlorine',   color: '#bef264', desc: 'Toxic green gas' },
+                { id: NEON,       cat: 'Gases',   name: 'Neon',       color: '#f43f5e', desc: 'Glowing ionized gas' },
+                { id: ACIDGAS,    cat: 'Gases',   name: 'Acid Gas',   color: '#a3e635', desc: 'Corrosive rising vapor' },
+                { id: FIRE,       cat: 'Energy',  name: 'Fire',       color: '#f97316', desc: 'Burns flammable materials' },
+                { id: SPARK,      cat: 'Energy',  name: 'Spark',      color: '#fde047', desc: 'Electric pulse, ignites fuel' },
+                { id: LIGHTNING,  cat: 'Energy',  name: 'Lightning',  color: '#38bdf8', desc: 'Bolts straight down!' },
+                { id: WIRE,       cat: 'Energy',  name: 'Wire',       color: '#d97706', desc: 'Carries yellow electric current' },
+                { id: METAL,      cat: 'Energy',  name: 'Metal',      color: '#94a3b8', desc: 'Conducts electricity' },
+                { id: MAGNESIUM,  cat: 'Energy',  name: 'Magnesium',  color: '#f1f5f9', desc: 'Burns blindingly bright' },
+                { id: GOLD,       cat: 'Energy',  name: 'Gold',       color: '#fbbf24', desc: 'Heavy acid-proof metal' },
+                { id: DIAMOND,    cat: 'Energy',  name: 'Diamond',    color: '#67e8f9', desc: 'Indestructible crystal' },
+                { id: GUNPOWDER,  cat: 'Energy',  name: 'Powder',     color: '#475569', desc: 'Explodes with fire/spark' },
+                { id: TNT,        cat: 'Energy',  name: 'TNT',        color: '#dc2626', desc: 'Big explosive block' },
+                { id: C4,         cat: 'Energy',  name: 'C4',         color: '#fef08a', desc: 'Massive plastic explosive' },
+                { id: WOOD,       cat: 'Life',    name: 'Wood',       color: '#92400e', desc: 'Flammable solid' },
+                { id: PLANT,      cat: 'Life',    name: 'Plant',      color: '#22c55e', desc: 'Grows with water' },
+                { id: GRASS,      cat: 'Life',    name: 'Grass',      color: '#4ade80', desc: 'Grows on dirt with water' },
+                { id: HUMAN,      cat: 'Life',    name: 'Human',      color: '#f5cfa0', desc: 'Walks around & flees danger!' },
+                { id: ANT,        cat: 'Life',    name: 'Ant',        color: '#f43f5e', desc: 'Digs through sand & dirt' },
+                { id: TERMITE,    cat: 'Life',    name: 'Termite',    color: '#d97706', desc: 'Eats wood!' },
+                { id: BEE,        cat: 'Life',    name: 'Bee',        color: '#facc15', desc: 'Flies around flowers' },
+                { id: FIREFLY,    cat: 'Life',    name: 'Firefly',    color: '#a3e635', desc: 'Glowing flying bug' },
+                { id: SUGAR,      cat: 'Food',    name: 'Sugar',      color: '#ffffff', desc: 'Sweet crystal powder' },
+                { id: FLOUR,      cat: 'Food',    name: 'Flour',      color: '#fef3c7', desc: 'Mix with water for dough' },
+                { id: DOUGH,      cat: 'Food',    name: 'Dough',      color: '#fde68a', desc: 'Bakes into bread with fire' },
+                { id: BREAD,      cat: 'Food',    name: 'Bread',      color: '#b45309', desc: 'Baked solid food' },
+                { id: CHEESE,     cat: 'Food',    name: 'Cheese',     color: '#facc15', desc: 'Soft dairy block' },
+                { id: MEAT,       cat: 'Food',    name: 'Meat',       color: '#be123c', desc: 'Organic solid' },
+                { id: COOKED_MEAT, cat: 'Food',   name: 'Cooked Meat', color: '#7c2d12', desc: 'Cooked warm meat' },
+                { id: FROZEN_MEAT, cat: 'Food',   name: 'Frozen Meat', color: '#93c5fd', desc: 'Frozen solid meat' },
+                { id: ROTTEN_MEAT, cat: 'Food',   name: 'Rotten Meat', color: '#4d7c0f', desc: 'Spoiled toxic meat' },
+                { id: CANCER,     cat: 'Life',    name: 'Cancer',     color: '#be185d', desc: 'Mutated spreading tissue' },
+                { id: EGG,        cat: 'Food',    name: 'Egg',        color: '#fef08a', desc: 'Liquid-ish golden egg' },
+                { id: ANTIMATTER, cat: 'Special', name: 'Antimatter', color: '#e11d48', desc: 'Annihilates everything on touch!' },
+                { id: RADIATION,  cat: 'Special', name: 'Radiation',  color: '#4ade80', desc: 'Glowing radioactive particles' },
+                { id: EMPTY,      cat: 'Tools',   name: 'Eraser',     color: '#0f172a', desc: 'Clears cells' },
+                { id: TOOL_HEAT,  cat: 'Tools',   name: 'Heat',       color: '#f97316', desc: 'Gently heats (normal → yellow → orange)' },
+                { id: TOOL_COOL,  cat: 'Tools',   name: 'Cool',       color: '#38bdf8', desc: 'Gently cools (light frost blue)' },
+                { id: TOOL_SMASH, cat: 'Tools',   name: 'Smash',      color: '#94a3b8', desc: 'Shatters solids into powder' },
+                { id: TOOL_MIX,   cat: 'Tools',   name: 'Mix',        color: '#c084fc', desc: 'Scrambles & mixes nearby cells' },
+                { id: TOOL_SHOCK, cat: 'Tools',   name: 'Shock',      color: '#fde047', desc: 'Sends yellow electric current' },
+                { id: TOOL_PICK,  cat: 'Tools',   name: 'Pick',       color: '#e2e8f0', desc: 'Eyedropper: copy any element' }
+            ];
+
+            const BASE_RGB = {
+                [EMPTY]:      [7, 11, 20],
+                [SAND]:       [230, 194, 107],
+                [WET_SAND]:   [194, 157, 72],
+                [GRAVEL]:     [113, 113, 122],
+                [CLAY]:       [180, 116, 90],
+                [BRICK]:      [154, 52, 18],
+                [CONCRETE]:   [156, 163, 175],
+                [SULFUR]:     [234, 179, 8],
+                [SUGAR]:      [252, 250, 246],
+                [SLUSH]:      [147, 197, 253],
+                [BLEACH]:     [254, 249, 195],
+                [MILK]:       [255, 251, 235],
+                [VINEGAR]:    [228, 228, 231],
+                [ALCOHOL]:    [226, 232, 240],
+                [OXYGEN]:     [125, 211, 252],
+                [HYDROGEN]:   [244, 114, 182],
+                [METHANE]:    [251, 146, 60],
+                [CHLORINE]:   [190, 242, 100],
+                [NEON]:       [244, 63, 94],
+                [LIGHTNING]:  [125, 211, 252],
+                [MAGNESIUM]:  [241, 245, 249],
+                [FLOUR]:      [254, 243, 199],
+                [DOUGH]:      [253, 230, 138],
+                [BREAD]:      [180, 83, 9],
+                [CHEESE]:     [250, 204, 21],
+                [MEAT]:       [190, 18, 60],
+                [EGG]:        [254, 240, 138],
+                [BEE]:        [250, 204, 21],
+                [FIREFLY]:    [163, 230, 53],
+                [TERMITE]:    [217, 119, 6],
+                [HUMAN]:      [245, 207, 160],
+                [HUMAN_BODY]: [59, 130, 246],
+                [FROZEN_MEAT]:[147, 197, 253],
+                [COOKED_MEAT]:[124, 45, 18],
+                [ROTTEN_MEAT]:[77, 124, 15],
+                [CANCER]:     [190, 24, 93],
+                [ANTIMATTER]: [225, 29, 72],
+                [RADIATION]:  [74, 222, 128],
+                [PLASTIC]:    [232, 121, 249],
+                [WATER]:      [45, 165, 240],
+                [STONE]:      [100, 116, 139],
+                [WOOD]:       [140, 72, 24],
+                [FIRE]:       [255, 115, 25],
+                [SMOKE]:      [62, 72, 86],
+                [STEAM]:      [203, 213, 225],
+                [LAVA]:       [240, 62, 24],
+                [ACID]:       [132, 220, 22],
+                [OIL]:        [98, 62, 24],
+                [GUNPOWDER]:  [78, 86, 98],
+                [PLANT]:      [38, 190, 88],
+                [ICE]:        [176, 230, 255],
+                [DIRT]:       [120, 85, 43],
+                [MUD]:        [74, 53, 32],
+                [GRASS]:      [74, 222, 128],
+                [SNOW]:       [232, 240, 248],
+                [GLASS]:      [168, 200, 218],
+                [OBSIDIAN]:   [42, 34, 88],
+                [METAL]:      [148, 163, 184],
+                [WIRE]:       [217, 119, 6],
+                [SPARK]:      [253, 224, 71],
+                [SALT]:       [241, 245, 249],
+                [SALTWATER]:  [45, 212, 191],
+                [HONEY]:      [245, 158, 11],
+                [SLIME]:      [16, 185, 129],
+                [ASH]:        [107, 114, 128],
+                [CHARCOAL]:   [34, 42, 54],
+                [TNT]:        [220, 38, 38],
+                [C4]:         [254, 240, 138],
+                [ANT]:        [244, 63, 94],
+                [GOLD]:       [251, 191, 36],
+                [DIAMOND]:    [103, 232, 249],
+                [CLOUD]:      [226, 232, 240],
+                [ACIDGAS]:    [163, 230, 53],
+                [PORTAL]:     [168, 85, 247]
+            };
+
+            const LIQUID_SET = new Set([WATER, SALTWATER, OIL, ACID, HONEY, SLIME, LAVA, BLEACH, MILK, VINEGAR, ALCOHOL, EGG]);
+            const STATIC_SOLIDS = new Set([STONE, GLASS, OBSIDIAN, WOOD, ICE, METAL, WIRE, TNT, C4, GOLD, DIAMOND, PLANT, GRASS, PORTAL, BRICK, CONCRETE, PLASTIC, BREAD, CHEESE, MEAT, MAGNESIUM]);
+            const FLAMMABLE_SET = new Set([WOOD, PLANT, GRASS, OIL, GUNPOWDER, CHARCOAL, TNT, C4, ALCOHOL, SULFUR, PLASTIC, MAGNESIUM, HYDROGEN, METHANE]);
+            const CONDUCTIVE_SET = new Set([METAL, WIRE, WATER, SALTWATER, GOLD, MAGNESIUM]);
+            const POWDER_SET = new Set([SAND, WET_SAND, GRAVEL, GUNPOWDER, DIRT, SALT, ASH, CHARCOAL, SNOW, MUD, CLAY, SULFUR, SUGAR, SLUSH, FLOUR, DOUGH]);
+            const GAS_SET = new Set([SMOKE, STEAM, ACIDGAS, OXYGEN, HYDROGEN, METHANE, CHLORINE, NEON, RADIATION]);
+
+            const EXTRA_ELEMENTS = [
+                ['Limestone', 'Land', '#d6d3d1', 'powder', 'Sedimentary calcium rock'],
+                ['Sandstone', 'Land', '#d4a373', 'solid', 'Compressed desert sand'],
+                ['Basalt', 'Land', '#334155', 'solid', 'Cooled volcanic rock'],
+                ['Iron', 'Land', '#64748b', 'solid', 'Strong magnetic metal'],
+                ['Copper', 'Land', '#ea580c', 'solid', 'Conductive orange metal'],
+                ['Steel', 'Land', '#94a3b8', 'solid', 'Reinforced iron alloy'],
+                ['Rust', 'Land', '#9a3412', 'powder', 'Oxidized iron flakes'],
+                ['Sodium', 'Land', '#e2e8f0', 'solid', 'Reacts violently with water!'],
+                ['Potassium', 'Land', '#d8b4fe', 'solid', 'Explosive alkali metal'],
+                ['Uranium', 'Land', '#4ade80', 'solid', 'Radioactive heavy metal'],
+                ['Liquid Nitrogen', 'Liquids', '#dbeafe', 'liquid', 'Ultra-cold cryogenic liquid'],
+                ['Molten Iron', 'Liquids', '#f97316', 'liquid', 'Superheated liquid iron'],
+                ['Molten Gold', 'Liquids', '#facc15', 'liquid', 'Superheated liquid gold'],
+                ['Molten Glass', 'Liquids', '#fb923c', 'liquid', 'Glowing melted glass'],
+                ['Molten Basalt', 'Liquids', '#ea580c', 'liquid', 'Superheated liquid basalt'],
+                ['Molten Salt', 'Liquids', '#fef3c7', 'liquid', 'Superheated liquid salt (801°C)'],
+                ['Molten Copper', 'Liquids', '#fb923c', 'liquid', 'Liquid glowing copper (1085°C)'],
+                ['Molten Steel', 'Liquids', '#fdba74', 'liquid', 'Superheated liquid steel (1370°C)'],
+                ['Molten Metal', 'Liquids', '#f97316', 'liquid', 'Liquid glowing metal (1400°C)'],
+                ['Molten Magnesium', 'Liquids', '#f8fafc', 'liquid', 'Liquid magnesium (650°C)'],
+                ['Molten Sodium', 'Liquids', '#e2e8f0', 'liquid', 'Liquid alkali sodium (98°C)'],
+                ['Molten Potassium', 'Liquids', '#e9d5ff', 'liquid', 'Liquid alkali potassium (64°C)'],
+                ['Molten Uranium', 'Liquids', '#86efac', 'liquid', 'Glowing liquid uranium (1132°C)'],
+                ['Molten Sulfur', 'Liquids', '#facc15', 'liquid', 'Amber liquid sulfur (115°C)'],
+                ['Molten Sugar', 'Liquids', '#d97706', 'liquid', 'Caramelized liquid sugar (186°C)'],
+                ['Molten Plastic', 'Liquids', '#f0abfc', 'liquid', 'Gooey melted plastic (160°C)'],
+                ['Lye', 'Liquids', '#f1f5f9', 'liquid', 'Strong alkaline solution'],
+                ['Ammonia', 'Liquids', '#e0e7ff', 'liquid', 'Pungent cleaning chemical'],
+                ['Blood', 'Liquids', '#991b1b', 'liquid', 'Organic crimson fluid'],
+                ['Caramel', 'Food', '#b45309', 'solid', 'Golden caramelized sugar'],
+                ['Rain Cloud', 'Gases', '#94a3b8', 'gas', 'Heavy rain-producing cloud'],
+                ['Thunder Cloud', 'Gases', '#475569', 'gas', 'Storm cloud with lightning'],
+                ['Snow Cloud', 'Gases', '#dbeafe', 'gas', 'Freezing cloud that snows'],
+                ['Radioactive Cloud', 'Gases', '#4ade80', 'gas', 'Irradiated cloud'],
+                ['Acid Cloud', 'Gases', '#84cc16', 'gas', 'Toxic corrosive cloud'],
+                ['Iron Sulfate', 'Liquids', '#86efac', 'powder', 'Corroded iron product']
+            ];
+
+            let nextElemId = 69;
+            const NAME_TO_ID = new Map();
+            ELEMENTS.forEach((e) => NAME_TO_ID.set(e.name.toLowerCase(), e.id));
+
+            EXTRA_ELEMENTS.forEach(([name, cat, hex, kind, desc]) => {
+                const id = nextElemId++;
+                const r = parseInt(hex.slice(1, 3), 16);
+                const g = parseInt(hex.slice(3, 5), 16);
+                const b = parseInt(hex.slice(5, 7), 16);
+                ELEMENTS.push({ id, cat, name, color: hex, desc });
+                BASE_RGB[id] = [r, g, b];
+                NAME_TO_ID.set(name.toLowerCase(), id);
+                if (kind === 'liquid') LIQUID_SET.add(id);
+                else if (kind === 'powder') POWDER_SET.add(id);
+                else if (kind === 'gas') GAS_SET.add(id);
+                else STATIC_SOLIDS.add(id);
+                if (name === 'Iron' || name === 'Copper' || name === 'Steel' || name === 'Sodium' || name === 'Potassium') {
+                    CONDUCTIVE_SET.add(id);
+                }
+            });
+
+            const ELECTRICITY_ID = nextElemId++;
+            ELEMENTS.splice(42, 0, { id: ELECTRICITY_ID, cat: 'Energy', name: 'Electricity', color: '#fef08a', desc: 'Flows through wire, metal & water!' });
+            BASE_RGB[ELECTRICITY_ID] = [254, 240, 138];
+            NAME_TO_ID.set('electricity', ELECTRICITY_ID);
+
+            const ALKALI_IDS = new Set([NAME_TO_ID.get('sodium'), NAME_TO_ID.get('potassium')]);
+            const MELT_MAP = new Map();
+            const COOL_MAP = new Map();
+            const MELT_TEMP = new Map();
+            const FREEZE_TEMP = new Map();
+
+            function registerMelt(solidId, moltenName, meltC) {
+                const moltenId = NAME_TO_ID.get(moltenName.toLowerCase());
+                if (solidId === undefined || moltenId === undefined) return;
+                MELT_MAP.set(solidId, moltenId);
+                MELT_TEMP.set(solidId, meltC);
+                if (!COOL_MAP.has(moltenId)) COOL_MAP.set(moltenId, solidId);
+                if (!FREEZE_TEMP.has(moltenId)) FREEZE_TEMP.set(moltenId, meltC - 40);
+            }
+
+            // Real-world melting & freezing points (°C) — Sand melts into Molten Glass, never Molten Sand!
+            registerMelt(GLASS, 'molten glass', 1400);
+            registerMelt(SAND, 'molten glass', 1100);
+            registerMelt(WET_SAND, 'molten glass', 1100);
+            registerMelt(SALT, 'molten salt', 801);
+            registerMelt(NAME_TO_ID.get('iron'), 'molten iron', 1538);
+            registerMelt(NAME_TO_ID.get('copper'), 'molten copper', 1085);
+            registerMelt(NAME_TO_ID.get('steel'), 'molten steel', 1370);
+            registerMelt(GOLD, 'molten gold', 1064);
+            registerMelt(METAL, 'molten metal', 1400);
+            registerMelt(MAGNESIUM, 'molten magnesium', 650);
+            registerMelt(NAME_TO_ID.get('sodium'), 'molten sodium', 98);
+            registerMelt(NAME_TO_ID.get('potassium'), 'molten potassium', 64);
+            registerMelt(NAME_TO_ID.get('uranium'), 'molten uranium', 1132);
+            registerMelt(NAME_TO_ID.get('basalt'), 'molten basalt', 1200);
+            registerMelt(SULFUR, 'molten sulfur', 115);
+            registerMelt(SUGAR, 'molten sugar', 186);
+            registerMelt(NAME_TO_ID.get('caramel'), 'molten sugar', 160);
+            COOL_MAP.set(NAME_TO_ID.get('molten sugar'), NAME_TO_ID.get('caramel'));
+            FREEZE_TEMP.set(NAME_TO_ID.get('molten sugar'), 146);
+            registerMelt(PLASTIC, 'molten plastic', 160);
+
+            // Grid & Simulation State
+            const CELL_SIZE = 4;
+            let cols = 0;
+            let rows = 0;
+            let grid, life, shade, updated, temp, charge, chargeDir, imgData;
+            let activeCategory = 'All';
+            let activeElement = SAND;
+            let searchQuery = '';
+            let brushSize = 4;
+            let paused = false;
+            let isDrawing = false;
+            let lastX = -1;
+            let lastY = -1;
+            let frameCount = 0;
+            let lastFpsTime = performance.now();
+            let inNether = false;
+            let bgR = 7, bgG = 11, bgB = 20;
+
+            function buildPalette() {
+                const tabsEl = document.getElementById('category-tabs');
+                const palette = document.getElementById('palette');
+                const pill = document.getElementById('status-pill');
+                const countEl = document.getElementById('hover-count');
+                if (countEl) countEl.textContent = `${ELEMENTS.length} elems`;
+
+                tabsEl.innerHTML = '';
+                CATEGORIES.forEach((cat) => {
+                    const tab = document.createElement('button');
+                    const isAct = cat === activeCategory;
+                    tab.className = `sb-btn uppercase text-[10px] shrink-0 ${isAct ? 'active' : ''}`;
+                    tab.textContent = cat;
+                    tab.addEventListener('click', () => {
+                        activeCategory = cat;
+                        buildPalette();
+                    });
+                    tabsEl.appendChild(tab);
+                });
+
+                palette.innerHTML = '';
+                const q = searchQuery.trim().toLowerCase();
+                let list = activeCategory === 'All' ? ELEMENTS : ELEMENTS.filter((e) => e.cat === activeCategory);
+                if (q) {
+                    list = ELEMENTS.filter((e) =>
+                        e.name.toLowerCase().includes(q) ||
+                        e.cat.toLowerCase().includes(q) ||
+                        e.desc.toLowerCase().includes(q)
+                    );
+                }
+
+                list.forEach((el) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'elem-btn';
+                    if (el.id === activeElement) btn.classList.add('active');
+                    btn.style.borderBottom = `2px solid ${el.color}`;
+                    btn.innerHTML = `<span class="inline-block h-2.5 w-2.5 shrink-0" style="background:${el.color}"></span><span>${el.name}</span>`;
+                    btn.addEventListener('click', () => {
+                        activeElement = el.id;
+                        document.querySelectorAll('.elem-btn').forEach((b) => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        pill.textContent = `${el.name.toUpperCase()} · ${el.desc}`;
+                    });
+                    palette.appendChild(btn);
+                });
+            }
+
+            function inBounds(x, y) {
+                return x >= 0 && x < cols && y >= 0 && y < rows;
+            }
+
+            function resizeGrid() {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                cols = Math.max(60, Math.floor(rect.width / CELL_SIZE));
+                rows = Math.max(40, Math.floor(rect.height / CELL_SIZE));
+                canvas.width = cols;
+                canvas.height = rows;
+
+                grid = new Uint32Array(cols * rows);
+                life = new Uint8Array(cols * rows);
+                shade = new Uint8Array(cols * rows);
+                updated = new Uint8Array(cols * rows);
+                temp = new Float32Array(cols * rows);
+                charge = new Float32Array(cols * rows);
+                chargeDir = new Uint8Array(cols * rows); // 1=R, 2=L, 3=D, 4=U
+                temp.fill(20);
+                imgData = ctx.createImageData(cols, rows);
+
+                seedDemoScene();
+            }
+
+            function seedDemoScene() {
+                const midX = Math.floor(cols / 2);
+                const floorY = Math.floor(rows * 0.78);
+                for (let x = midX - 28; x <= midX + 28; x++) {
+                    setCell(x, floorY, STONE);
+                    setCell(x, floorY + 1, STONE);
+                }
+            }
+
+            function getDefaultTemp(type) {
+                if (type === EMPTY) return 20;
+                if (type === LAVA || type === FIRE) return type === LAVA ? 1200 : 750;
+                if (type === ICE || type === SNOW || type === SLUSH) return -15;
+                if (type === FROZEN_MEAT) return -35;
+                if (type === COOKED_MEAT) return 85;
+                if (type === STEAM) return 115;
+                if (type === LIGHTNING || type === ELECTRICITY_ID || type === SPARK) return 1200;
+                if (COOL_MAP.has(type)) return 1350;
+                if (type === NAME_TO_ID.get('liquid nitrogen')) return -196;
+                return 20;
+            }
+
+            function setCell(x, y, type) {
+                if (!inBounds(x, y)) return;
+                if (type === HUMAN) {
+                    if (inBounds(x, y + 1) && grid[(y + 1) * cols + x] === EMPTY) {
+                        const i = y * cols + x;
+                        const bi = (y + 1) * cols + x;
+                        grid[i] = HUMAN;
+                        temp[i] = 37;
+                        charge[i] = 0;
+                        shade[i] = Math.floor(Math.random() * 28);
+                        life[i] = 0;
+                        grid[bi] = HUMAN_BODY;
+                        temp[bi] = 37;
+                        charge[bi] = 0;
+                        shade[bi] = Math.floor(Math.random() * CLOTH_COLORS.length);
+                        life[bi] = 0;
+                    } else if (inBounds(x, y - 1) && grid[(y - 1) * cols + x] === EMPTY) {
+                        const i = (y - 1) * cols + x;
+                        const bi = y * cols + x;
+                        grid[i] = HUMAN;
+                        temp[i] = 37;
+                        charge[i] = 0;
+                        shade[i] = Math.floor(Math.random() * 28);
+                        life[i] = 0;
+                        grid[bi] = HUMAN_BODY;
+                        temp[bi] = 37;
+                        charge[bi] = 0;
+                        shade[bi] = Math.floor(Math.random() * CLOTH_COLORS.length);
+                        life[bi] = 0;
+                    }
+                    return;
+                }
+                const i = y * cols + x;
+                grid[i] = type;
+                temp[i] = getDefaultTemp(type);
+                charge[i] = (type === ELECTRICITY_ID || type === SPARK || type === LIGHTNING) ? 1.0 : 0;
+                chargeDir[i] = type === LIGHTNING ? 3 : 0;
+                shade[i] = type === HUMAN_BODY ? Math.floor(Math.random() * CLOTH_COLORS.length) : Math.floor(Math.random() * 28);
+                if (type === FIRE) life[i] = 20 + Math.floor(Math.random() * 35);
+                else if (type === SPARK) life[i] = 4 + Math.floor(Math.random() * 6);
+                else if (type === LIGHTNING) life[i] = 22 + Math.floor(Math.random() * 14);
+                else if (type === ELECTRICITY_ID) life[i] = 10 + Math.floor(Math.random() * 10);
+                else if (type === SMOKE) life[i] = 40 + Math.floor(Math.random() * 60);
+                else if (type === STEAM || type === ACIDGAS) life[i] = 55 + Math.floor(Math.random() * 70);
+                else if (GAS_SET.has(type)) life[i] = 180 + Math.floor(Math.random() * 75);
+                else life[i] = 0;
+            }
+
+            function swap(i, j) {
+                const tg = grid[i]; grid[i] = grid[j]; grid[j] = tg;
+                const tl = life[i]; life[i] = life[j]; life[j] = tl;
+                const ts = shade[i]; shade[i] = shade[j]; shade[j] = ts;
+                const tt = temp[i]; temp[i] = temp[j]; temp[j] = tt;
+                const tc = charge[i]; charge[i] = charge[j]; charge[j] = tc;
+                const td = chargeDir[i]; chargeDir[i] = chargeDir[j]; chargeDir[j] = td;
+                updated[i] = 1;
+                updated[j] = 1;
+            }
+
+            function explode(cx, cy, radius) {
+                for (let dy = -radius; dy <= radius; dy++) {
+                    for (let dx = -radius; dx <= radius; dx++) {
+                        if (dx * dx + dy * dy <= radius * radius) {
+                            const nx = cx + dx;
+                            const ny = cy + dy;
+                            if (!inBounds(nx, ny)) continue;
+                            const t = grid[ny * cols + nx];
+                            if (t === OBSIDIAN || t === DIAMOND || t === PORTAL) continue;
+                            setCell(nx, ny, Math.random() < 0.7 ? FIRE : SMOKE);
+                        }
+                    }
+                }
+            }
+
+            function paintLine(x0, y0, x1, y1) {
+                const dist = Math.hypot(x1 - x0, y1 - y0);
+                const steps = Math.max(1, Math.ceil(dist));
+                for (let s = 0; s <= steps; s++) {
+                    const x = Math.round(x0 + (x1 - x0) * (s / steps));
+                    const y = Math.round(y0 + (y1 - y0) * (s / steps));
+                    paintBrush(x, y);
+                }
+            }
+
+            function paintBrush(cx, cy) {
+                const r = brushSize;
+
+                if (activeElement === TOOL_PICK) {
+                    if (inBounds(cx, cy)) {
+                        const picked = grid[cy * cols + cx];
+                        if (picked !== EMPTY) {
+                            activeElement = picked;
+                            const found = ELEMENTS.find((e) => e.id === picked);
+                            if (found) {
+                                document.getElementById('status-pill').textContent = `PICKED: ${found.name.toUpperCase()} · ${found.desc}`;
+                            }
+                            buildPalette();
+                        }
+                    }
+                    return;
+                }
+
+                if (activeElement >= TOOL_HEAT && activeElement <= TOOL_SHOCK) {
+                    for (let dy = -r; dy <= r; dy++) {
+                        for (let dx = -r; dx <= r; dx++) {
+                            if (dx * dx + dy * dy > r * r) continue;
+                            const nx = cx + dx;
+                            const ny = cy + dy;
+                            if (!inBounds(nx, ny)) continue;
+                            const idx = ny * cols + nx;
+                            const t = grid[idx];
+
+                            if (activeElement === TOOL_HEAT) {
+                                temp[idx] = Math.min(4000, temp[idx] + 12);
+                                if (FLAMMABLE_SET.has(t) && temp[idx] > 260 && Math.random() < 0.25) setCell(nx, ny, FIRE);
+                            } else if (activeElement === TOOL_COOL) {
+                                temp[idx] = Math.max(-273, temp[idx] - 12);
+                                if (t === FIRE && temp[idx] < 120) setCell(nx, ny, SMOKE);
+                            } else if (activeElement === TOOL_SMASH) {
+                                if (t === STONE || t === BRICK || t === CONCRETE) setCell(nx, ny, GRAVEL);
+                                else if (t === GLASS) setCell(nx, ny, SAND);
+                                else if (t === ICE) setCell(nx, ny, SLUSH);
+                                else if (t === WOOD) setCell(nx, ny, ASH);
+                                else if (t === HUMAN || t === HUMAN_BODY) setCell(nx, ny, NAME_TO_ID.get('blood') || ROTTEN_MEAT);
+                            } else if (activeElement === TOOL_MIX) {
+                                const rx = cx + Math.floor((Math.random() * 2 - 1) * r);
+                                const ry = cy + Math.floor((Math.random() * 2 - 1) * r);
+                                if (inBounds(rx, ry)) swap(idx, ry * cols + rx);
+                            } else if (activeElement === TOOL_SHOCK) {
+                                if (t === HUMAN || t === HUMAN_BODY) setCell(nx, ny, NAME_TO_ID.get('blood') || ROTTEN_MEAT);
+                                else if (CONDUCTIVE_SET.has(t)) {
+                                    charge[idx] = 1.0;
+                                    chargeDir[idx] = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 1 : 2) : (dy >= 0 ? 3 : 4);
+                                } else if (t === EMPTY) {
+                                    setCell(nx, ny, ELECTRICITY_ID);
+                                } else if (t === GUNPOWDER || t === TNT || t === C4) {
+                                    explode(nx, ny, 8);
+                                } else if (FLAMMABLE_SET.has(t) && Math.random() < 0.3) {
+                                    setCell(nx, ny, FIRE);
+                                }
+                            }
+                        }
+                    }
+                    return;
+                }
+
+                for (let dy = -r; dy <= r; dy++) {
+                    for (let dx = -r; dx <= r; dx++) {
+                        if (dx * dx + dy * dy <= r * r) {
+                            const nx = cx + dx;
+                            const ny = cy + dy;
+                            if (!inBounds(nx, ny)) continue;
+                            if (activeElement !== EMPTY && !STATIC_SOLIDS.has(activeElement) && activeElement !== CLOUD && r > 1) {
+                                if (Math.random() < 0.35) continue;
+                            }
+                            const existing = grid[ny * cols + nx];
+                            if (activeElement === EMPTY || existing === EMPTY || (activeElement === FIRE && FLAMMABLE_SET.has(existing)) || (activeElement === SPARK && CONDUCTIVE_SET.has(existing))) {
+                                setCell(nx, ny, activeElement);
+                            }
+                        }
+                    }
+                }
+            }
+
+            function getPointerPos(e) {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return {
+                    x: Math.floor(((clientX - rect.left) / rect.width) * cols),
+                    y: Math.floor(((clientY - rect.top) / rect.height) * rows)
+                };
+            }
+
+            function startDraw(e) {
+                isDrawing = true;
+                const p = getPointerPos(e);
+                lastX = p.x;
+                lastY = p.y;
+                paintBrush(p.x, p.y);
+            }
+            function moveDraw(e) {
+                if (!isDrawing) return;
+                const p = getPointerPos(e);
+                paintLine(lastX, lastY, p.x, p.y);
+                lastX = p.x;
+                lastY = p.y;
+            }
+            function endDraw() {
+                isDrawing = false;
+                lastX = -1;
+                lastY = -1;
+            }
+
+            canvas.addEventListener('mousedown', startDraw);
+            window.addEventListener('mousemove', moveDraw);
+            window.addEventListener('mouseup', endDraw);
+            canvas.addEventListener('touchstart', (e) => { e.preventDefault(); startDraw(e); }, { passive: false });
+            canvas.addEventListener('touchmove', (e) => { e.preventDefault(); moveDraw(e); }, { passive: false });
+            window.addEventListener('touchend', endDraw);
+
+            function stepSimulation() {
+                updated.fill(0);
+                for (let y = rows - 1; y >= 0; y--) {
+                    const leftToRight = (y + frameCount) % 2 === 0;
+                    for (let xi = 0; xi < cols; xi++) {
+                        const x = leftToRight ? xi : (cols - 1 - xi);
+                        const i = y * cols + x;
+                        if (updated[i]) continue;
+                        const type = grid[i];
+                        if (type === EMPTY) continue;
+
+                        const below = y + 1 < rows ? (y + 1) * cols + x : -1;
+                        const belowL = (y + 1 < rows && x - 1 >= 0) ? (y + 1) * cols + (x - 1) : -1;
+                        const belowR = (y + 1 < rows && x + 1 < cols) ? (y + 1) * cols + (x + 1) : -1;
+                        const left = x - 1 >= 0 ? y * cols + (x - 1) : -1;
+                        const right = x + 1 < cols ? y * cols + (x + 1) : -1;
+                        const above = y - 1 >= 0 ? (y - 1) * cols + x : -1;
+
+                        // Thermal diffusion
+                        let myT = temp[i];
+                        const tNbrs = [below, above, left, right];
+                        for (let k = 0; k < 4; k++) {
+                            const n = tNbrs[k];
+                            if (n !== -1 && grid[n] !== EMPTY) {
+                                const diff = (temp[n] - myT) * 0.08;
+                                myT += diff;
+                                temp[n] -= diff;
+                            }
+                        }
+                        myT += (20 - myT) * 0.0008;
+                        temp[i] = myT;
+
+                        // Electric charge propagation with directional arrow tracking
+                        if (charge[i] > 0.05) {
+                            const dirs = [
+                                { idx: right, code: 1 },
+                                { idx: left, code: 2 },
+                                { idx: below, code: 3 },
+                                { idx: above, code: 4 }
+                            ];
+                            for (let k = 0; k < 4; k++) {
+                                const n = dirs[k].idx;
+                                if (n !== -1 && CONDUCTIVE_SET.has(grid[n]) && charge[n] < charge[i] - 0.12) {
+                                    charge[n] = charge[i] * 0.94;
+                                    chargeDir[n] = dirs[k].code;
+                                }
+                            }
+                            charge[i] *= 0.86;
+                            if (charge[i] <= 0.05) {
+                                charge[i] = 0;
+                                chargeDir[i] = 0;
+                            }
+                        }
+
+                        // Temperature phase transitions
+                        if ((type === WATER || type === SALTWATER) && myT >= 100) {
+                            grid[i] = STEAM;
+                            life[i] = 75 + Math.floor(Math.random() * 50);
+                            continue;
+                        } else if ((type === WATER || type === SALTWATER) && myT <= 0) {
+                            grid[i] = ICE;
+                            continue;
+                        } else if ((type === ICE || type === SNOW || type === SLUSH) && myT > 2) {
+                            grid[i] = WATER;
+                            continue;
+                        } else if (type === STEAM && myT < 92) {
+                            grid[i] = Math.random() < 0.35 ? CLOUD : WATER;
+                            continue;
+                        } else if (type === SAND && myT >= 1100) {
+                            grid[i] = GLASS;
+                            continue;
+                        } else if (type === FROZEN_MEAT && myT >= 5) {
+                            grid[i] = MEAT;
+                            continue;
+                        } else if (type === MEAT && myT <= -10) {
+                            grid[i] = FROZEN_MEAT;
+                            continue;
+                        } else if (type === MEAT && myT >= 75) {
+                            grid[i] = COOKED_MEAT;
+                            continue;
+                        } else if (type === COOKED_MEAT && myT >= 320) {
+                            grid[i] = ASH;
+                            if (above !== -1 && grid[above] === EMPTY && Math.random() < 0.4) setCell(x, y - 1, SMOKE);
+                            continue;
+                        } else if (MELT_MAP.has(type) && myT >= (MELT_TEMP.get(type) ?? 1050)) {
+                            grid[i] = MELT_MAP.get(type);
+                            continue;
+                        } else if (COOL_MAP.has(type) && myT < (FREEZE_TEMP.get(type) ?? 750)) {
+                            grid[i] = COOL_MAP.get(type);
+                            continue;
+                        } else if (type === LAVA && myT < 700) {
+                            grid[i] = OBSIDIAN;
+                            continue;
+                        }
+
+                        if (type === STONE || type === GLASS || type === OBSIDIAN || type === METAL || type === WIRE || type === GOLD || type === DIAMOND || type === PORTAL || type === BRICK || type === CONCRETE || type === BREAD || type === CHEESE || type === MEAT || type === PLASTIC || type === MAGNESIUM) continue;
+
+                        if (type === ELECTRICITY_ID) {
+                            if (life[i] <= 1) { grid[i] = EMPTY; continue; }
+                            life[i]--;
+                            const dirs = [
+                                { idx: right, code: 1 },
+                                { idx: left, code: 2 },
+                                { idx: below, code: 3 },
+                                { idx: above, code: 4 }
+                            ];
+                            for (let k = 0; k < 4; k++) {
+                                const n = dirs[k].idx;
+                                if (n === -1) continue;
+                                const nt = grid[n];
+                                if (CONDUCTIVE_SET.has(nt)) {
+                                    charge[n] = 1.0;
+                                    chargeDir[n] = dirs[k].code;
+                                } else if (nt === GUNPOWDER || nt === TNT || nt === C4) {
+                                    explode(n % cols, Math.floor(n / cols), 8);
+                                }
+                            }
+                            if (below !== -1 && grid[below] === EMPTY && Math.random() < 0.35) swap(i, below);
+                        } else if (POWDER_SET.has(type)) {
+                            const sinkInto = (t) => t === EMPTY || t === WATER || t === SALTWATER || t === OIL || t === ACID || t === HONEY || t === SLIME;
+                            if (below !== -1 && sinkInto(grid[below]) && (type !== SNOW && type !== ASH && type !== FLOUR || Math.random() < 0.55)) {
+                                swap(i, below);
+                            } else {
+                                const first = Math.random() < 0.5 ? belowL : belowR;
+                                const second = first === belowL ? belowR : belowL;
+                                if (first !== -1 && sinkInto(grid[first])) swap(i, first);
+                                else if (second !== -1 && sinkInto(grid[second])) swap(i, second);
+                            }
+                        } else if (LIQUID_SET.has(type) && type !== OIL && type !== HONEY && type !== SLIME && type !== LAVA) {
+                            if (below !== -1 && (grid[below] === EMPTY || grid[below] === OIL)) swap(i, below);
+                            else if (belowL !== -1 && grid[belowL] === EMPTY && Math.random() < 0.6) swap(i, belowL);
+                            else if (belowR !== -1 && grid[belowR] === EMPTY && Math.random() < 0.6) swap(i, belowR);
+                            else {
+                                const dir = Math.random() < 0.5 ? left : right;
+                                if (dir !== -1 && grid[dir] === EMPTY) swap(i, dir);
+                            }
+                        } else if (type === LAVA) {
+                            if (Math.random() < 0.35) {
+                                if (below !== -1 && grid[below] === EMPTY) swap(i, below);
+                                else {
+                                    const dir = Math.random() < 0.5 ? left : right;
+                                    if (dir !== -1 && grid[dir] === EMPTY) swap(i, dir);
+                                }
+                            }
+                        } else if (type === HUMAN) {
+                            const bloodId = NAME_TO_ID.get('blood') || ROTTEN_MEAT;
+                            if (temp[i] <= -30) { grid[i] = FROZEN_MEAT; if (below !== -1 && grid[below] === HUMAN_BODY) grid[below] = FROZEN_MEAT; continue; }
+                            if (temp[i] >= 200) { grid[i] = COOKED_MEAT; if (below !== -1 && grid[below] === HUMAN_BODY) grid[below] = COOKED_MEAT; continue; }
+                            const hasBody = below !== -1 && grid[below] === HUMAN_BODY;
+                            const bodyBelow = (y + 2 < rows) ? (y + 2) * cols + x : -1;
+                            const feetSpace = hasBody ? bodyBelow : below;
+                            if (feetSpace !== -1 && (grid[feetSpace] === EMPTY || grid[feetSpace] === WATER)) {
+                                if (hasBody) { swap(below, bodyBelow); swap(i, below); } else { swap(i, below); }
+                            }
+                        } else if (type === HUMAN_BODY) {
+                            if (above === -1 || grid[above] !== HUMAN) {
+                                grid[i] = NAME_TO_ID.get('blood') || ROTTEN_MEAT;
+                                continue;
+                            }
+                        } else if (GAS_SET.has(type)) {
+                            if (type !== OXYGEN && type !== HYDROGEN && type !== METHANE && type !== NEON) {
+                                if (life[i] <= 1) { grid[i] = EMPTY; continue; }
+                                life[i]--;
+                            }
+                            if (above !== -1 && grid[above] === EMPTY && Math.random() < 0.65) swap(i, above);
+                            else {
+                                const dir = Math.random() < 0.5 ? left : right;
+                                if (dir !== -1 && grid[dir] === EMPTY) swap(i, dir);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Smooth temperature & electric current color blending
+            function applyThermalAndChargeColor(i, r, g, b) {
+                const t = temp[i];
+                // Normal -> Yellow -> Orange smooth heating gradient (max 30% opacity)
+                if (t > 45) {
+                    const f = Math.min(1, (t - 45) / 950);
+                    let hr, hg, hb;
+                    if (f < 0.5) {
+                        const k = f * 2;
+                        hr = 255;
+                        hg = Math.round(235 + (235 - 235) * k);
+                        hb = Math.round(60);
+                    } else {
+                        const k = (f - 0.5) * 2;
+                        hr = 255;
+                        hg = Math.round(235 + (115 - 235) * k);
+                        hb = Math.round(60 + (20 - 60) * k);
+                    }
+                    const alpha = f * 0.3;
+                    r = Math.round(r + (hr - r) * alpha);
+                    g = Math.round(g + (hg - g) * alpha);
+                    b = Math.round(b + (hb - b) * alpha);
+                }
+                // Light frost blue smooth cooling gradient (max 30% opacity)
+                else if (t < 12) {
+                    const c = Math.min(1, (12 - t) / 140) * 0.3;
+                    r = Math.round(r + (165 - r) * c);
+                    g = Math.round(g + (228 - g) * c);
+                    b = Math.round(b + (255 - b) * c);
+                }
+                // Sandboxels electric charge turns energized pixels bright yellow
+                if (charge[i] > 0.08) {
+                    const e = Math.min(1, charge[i] * 0.9);
+                    r = Math.round(r + (255 - r) * e);
+                    g = Math.round(g + (242 - g) * e);
+                    b = Math.round(b + (65 - b) * e);
+                }
+                return [r, g, b];
+            }
+
+            function render() {
+                const data = imgData.data;
+                for (let i = 0; i < grid.length; i++) {
+                    const type = grid[i];
+                    const p = i * 4;
+                    if (type === EMPTY) {
+                        data[p] = bgR;
+                        data[p + 1] = bgG;
+                        data[p + 2] = bgB;
+                        data[p + 3] = 255;
+                    } else if (type === HUMAN_BODY) {
+                        const c = CLOTH_COLORS[shade[i] % CLOTH_COLORS.length];
+                        const [cr, cg, cb] = applyThermalAndChargeColor(i, c[0], c[1], c[2]);
+                        data[p] = cr;
+                        data[p + 1] = cg;
+                        data[p + 2] = cb;
+                        data[p + 3] = 255;
+                    } else if (type === FIRE) {
+                        data[p] = 255;
+                        data[p + 1] = Math.floor(85 + Math.random() * 140);
+                        data[p + 2] = 18;
+                        data[p + 3] = 255;
+                    } else if (type === SPARK || type === ELECTRICITY_ID) {
+                        data[p] = 255;
+                        data[p + 1] = 245;
+                        data[p + 2] = 65;
+                        data[p + 3] = 255;
+                    } else {
+                        const rgb = BASE_RGB[type] || [180, 180, 180];
+                        const v = shade[i] - 14;
+                        let r = Math.min(255, Math.max(0, rgb[0] + v));
+                        let g = Math.min(255, Math.max(0, rgb[1] + v));
+                        let b = Math.min(255, Math.max(0, rgb[2] + v));
+                        [r, g, b] = applyThermalAndChargeColor(i, r, g, b);
+                        if (LIQUID_SET.has(type)) {
+                            r = Math.floor(r * 0.8 + bgR * 0.2);
+                            g = Math.floor(g * 0.8 + bgG * 0.2);
+                            b = Math.floor(b * 0.8 + bgB * 0.2);
+                        }
+                        data[p] = r;
+                        data[p + 1] = g;
+                        data[p + 2] = b;
+                        data[p + 3] = 255;
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+
+                // Draw yellow directional arrows for live electric current
+                ctx.fillStyle = '#fde047';
+                const step = 3;
+                for (let y = 0; y < rows; y += step) {
+                    for (let x = 0; x < cols; x += step) {
+                        const i = y * cols + x;
+                        if (charge[i] > 0.25 && chargeDir[i] !== 0) {
+                            const d = chargeDir[i];
+                            if (d === 1) { // right arrow
+                                ctx.fillRect(x, y, 2, 1);
+                                ctx.fillRect(x + 1, y - 1, 1, 3);
+                            } else if (d === 2) { // left arrow
+                                ctx.fillRect(x - 1, y, 2, 1);
+                                ctx.fillRect(x - 1, y - 1, 1, 3);
+                            } else if (d === 3) { // down arrow
+                                ctx.fillRect(x, y, 1, 2);
+                                ctx.fillRect(x - 1, y + 1, 3, 1);
+                            } else if (d === 4) { // up arrow
+                                ctx.fillRect(x, y - 1, 1, 2);
+                                ctx.fillRect(x - 1, y - 1, 3, 1);
+                            }
+                        }
+                    }
+                }
+            }
+
+            const searchInput = document.getElementById('elem-search');
+            if (searchInput) {
+                searchInput.addEventListener('input', (e) => {
+                    searchQuery = e.target.value;
+                    buildPalette();
+                });
+            }
+
+            const brushSlider = document.getElementById('brush-size');
+            const brushVal = document.getElementById('brush-val');
+            brushSlider.addEventListener('input', (e) => {
+                brushSize = parseInt(e.target.value, 10);
+                brushVal.textContent = brushSize;
+            });
+
+            const pauseBtn = document.getElementById('btn-pause');
+            pauseBtn.addEventListener('click', () => {
+                paused = !paused;
+                pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+            });
+
+            document.getElementById('btn-clear').addEventListener('click', () => {
+                grid.fill(EMPTY);
+                life.fill(0);
+                temp.fill(20);
+                charge.fill(0);
+                chargeDir.fill(0);
+            });
+
+            window.addEventListener('resize', resizeGrid);
+
+            buildPalette();
+            resizeGrid();
+
+            function loop() {
+                requestAnimationFrame(loop);
+                if (!paused) stepSimulation();
+                render();
+
+                frameCount++;
+                const now = performance.now();
+                if (now - lastFpsTime >= 500) {
+                    const fps = Math.round((frameCount * 1000) / (now - lastFpsTime));
+                    document.getElementById('fps-badge').textContent = fps + ' FPS';
+                    frameCount = 0;
+                    lastFpsTime = now;
+                }
+            }
+            loop();
+        };
+    </script>
+</body>
+</html>
